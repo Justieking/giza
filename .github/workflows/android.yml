@@ -18,11 +18,17 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - run: node --test tests/*.test.js
-      - run: gradle assembleDebug --no-daemon
+      - run: gradle assembleRelease --no-daemon
       - run: |
-          cp build/outputs/apk/debug/*-debug.apk Giza.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Giza.apk
+          cp build/outputs/apk/release/*-unsigned.apk Giza-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c 4 Giza-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: Giza-Android
-          path: Giza.apk
+          name: Giza-unsigned
+          path: Giza-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-signing-tool
+          path: apksigner.jar
+          retention-days: 1

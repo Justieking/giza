@@ -116,9 +116,10 @@ const landscape=layer(390,780,()=>{
   }
   box(0,430,390,350,0,gradient(430,350,'#081c2c00','#051524'));
 });
-function track(g){
+function track(round){
   return layer(390,780,()=>{
-    nile(g.index);
+    nile(round.index%5);
+    for(const g of round.lanes){
     c.lineCap='round';c.lineJoin='round';
     c.beginPath();
     for(let i=0;i<g.path.length;i+=3)c.lineTo(g.path[i].x,g.path[i].y);
@@ -132,6 +133,7 @@ function track(g){
     circle(end.x,end.y,23,'#512532',gold,2);
     circle(end.x,end.y,17,'#170c20','#fc6449',2);
     label('×',end.x,end.y,28,'#ff7959');
+    }
   });
 }
 function scarab(x,y){

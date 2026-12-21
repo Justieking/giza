@@ -62,6 +62,46 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public String loadProgress() {
+            return getSharedPreferences("campaign", MODE_PRIVATE).getString("progress", "{}");
+        }
+        @JavascriptInterface public boolean saveProgress(String data) {
+            if (data == null || data.length() > 32768) return false;
+            return getSharedPreferences("campaign", MODE_PRIVATE).edit().putString("progress", data).commit();
+        }
+        @JavascriptInterface public void legacy() {
+            runOnUiThread(() -> {
+                android.widget.LinearLayout form = new android.widget.LinearLayout(MainActivity.this);
+                form.setOrientation(android.widget.LinearLayout.VERTICAL);
+                form.setPadding(46, 0, 46, 0);
+                android.widget.EditText[] fields = new android.widget.EditText[5];
+                for(int i=0;i<5;i++){
+                    android.widget.EditText input = new android.widget.EditText(MainActivity.this);
+                    input.setHint("Уровень " + (i+1));
+                    input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                    input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});
+                    fields[i]=input;
+                    form.addView(input);
+                }
+                android.widget.ScrollView scroll = new android.widget.ScrollView(MainActivity.this);
+                scroll.addView(form);
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Рекорды из Giza 0.2")
+                    .setMessage("Перепиши очки из выбора уровней старой игры. Непройденные оставь пустыми. Сохраним лучший результат.")
+                    .setView(scroll)
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Сохранить", (dialog, which) -> {
+                        org.json.JSONArray scores = new org.json.JSONArray();
+                        for(android.widget.EditText input : fields) {
+                            int value=0;
+                            try { value=Integer.parseInt(input.getText().toString()); }
+                            catch(NumberFormatException ignored) {}
+                            scores.put(value);
+                        }
+                        web.evaluateJavascript("restoreLegacy("+scores.toString()+")",null);
+                    }).show();
+            });
+        }
         @JavascriptInterface public void buzz() {
             Vibrator vibrator = getSystemService(Vibrator.class);
             if (vibrator != null) vibrator.vibrate(VibrationEffect.createOneShot(24, -1));

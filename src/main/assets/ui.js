@@ -1,10 +1,80 @@
-const prefs={fps:120,sound:true,vibration:true,best:[0,0,0,0,0]};
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('giza1')))}catch{}
+const prefs={fps:120,sound:true,vibration:true,best:Array(levels.length).fill(0)};
+let page=0,selected=0,progressStatus='';
+function mergeProgress(data){
+  if(!data || typeof data!=='object')return;
+  if([30,60,90,120].includes(data.fps))prefs.fps=data.fps;
+  for(const key of ['sound','vibration'])if(typeof data[key]==='boolean')prefs[key]=data[key];
+  if(Array.isArray(data.best))data.best.slice(0,levels.length).forEach((n,i)=>{
+    if(Number.isSafeInteger(n)&&n>0)prefs.best[i]=Math.max(n,prefs.best[i]);
+  });
+}
+try{mergeProgress(JSON.parse(localStorage.getItem('giza1')))}catch{}
+try{if(window.Device)mergeProgress(JSON.parse(Device.loadProgress()))}catch{}
 function save(){
-  try{localStorage.setItem('giza1',JSON.stringify(prefs))}catch{}
-  if(window.Device) Device.fps(prefs.fps);
+  const data=JSON.stringify(prefs);
+  try{localStorage.setItem('giza1',data)}catch{}
+  if(window.Device){
+    progressStatus=Device.saveProgress(data)?'':'Ошибка сохранения';
+    Device.fps(prefs.fps);
+  }
+}
+function restoreLegacy(scores){
+  mergeProgress({best:scores.slice(0,5)});
+  save();
+  if(!progressStatus)progressStatus='Пройдено  '+prefs.best.filter(Boolean).length+' / 100';
+  draw();
 }
 save();
+function preview(i){
+  selected=i;
+  page=Math.floor(i/10);
+  show('preview');
+}
+function selectChapter(){
+  page=Math.floor(Math.max(0,prefs.best.findIndex(n=>!n))/10);
+  show('levels');
+}
+const tierColor=['#69f7bf','#88d3ff','#ffbc60','#ff8482'];
+function chapter(){
+  header('Главы');
+  button(21,108,52,52,'‹',()=>page=(page+9)%10,false,32);
+  button(317,108,52,52,'›',()=>page=(page+1)%10,false,32);
+  label(chapters[page],195,121,20,gold);
+  label('Глава '+(page+1)+' из 10',195,149,14,teal);
+  for(let j=0;j<10;j++){
+    const i=page*10+j,x=18+(j%2)*181,y=188+Math.floor(j/2)*101;
+    const l=levels[i],done=prefs.best[i];
+    button(x,y,172,88,'',()=>preview(i));
+    label('Уровень '+(i+1),x+86,y+21,17);
+    label(difficulties[l.tier],x+86,y+45,14,tierColor[l.tier]);
+    label(done?'Рекорд  '+done:'Цепочек  '+l.routes.length,x+86,y+68,13,done?teal:'#bdd1db');
+  }
+  label('Пройдено  '+prefs.best.filter(Boolean).length+' / 100',195,728,17,gold);
+}
+function briefing(){
+  const l=levels[selected];
+  header('Уровень '+(selected+1));
+  label(chapters[page],195,111,19,white);
+  label(difficulties[l.tier],195,155,27,tierColor[l.tier]);
+  c.save();c.translate(195,301);c.scale(.48,.48);c.translate(-195,-382);
+  for(const route of l.routes){
+    const path=pathFor(route);
+    c.beginPath();
+    for(let j=0;j<path.length;j+=4)c.lineTo(path[j].x,path[j].y);
+    paint(null,gold,16);paint(null,ink,10);
+    const end=path[path.length-1];
+    circle(end.x,end.y,18,'#ff5f62',white,3);
+    for(let k=0;k<4;k++)ball(path[30*k].x,path[30*k].y,k);
+  }
+  scarab(195,408);ball(195,408,1,20);c.restore();
+  label('Цепочек  '+l.routes.length+'     •     Шаров  '+l[1],195,444,18);
+  label(l.routes.map((_,k)=>rhythms[l.pattern?1+(l.pattern-1+k)%4:0]).join('  ·  '),195,476,14,teal);
+  rule(195,513,130);
+  label('Бустеры на попытку',195,549,18,gold);
+  ['Лёд','Бомба','Откат'].forEach((s,k)=>label(s+' × '+l.boosts[k],75+120*k,588,17));
+  label(prefs.best[selected]?'Рекорд  '+prefs.best[selected]:'Защити все ворота',195,638,16,teal);
+  button(45,681,300,60,'Начать',()=>start(selected),true,21);
+}
 let hud, hudKey='', hudButtons=[];
 let screenId='home',returnScreen='home',game,field,buttons=[],particles=[],aim=false,audio;
 const buzz=()=>{if(prefs.vibration && window.Device) Device.buzz()};
@@ -33,7 +103,7 @@ function show(id){
 }
 function start(i){
   if(field)field.remove();
-  game=new Game(i,effect);
+  game=new Round(i,effect);
   field=track(game);
   canvas.before(field);
   particles=[];hudKey='';
@@ -46,6 +116,7 @@ function goBack(){
   if(screenId==='home')return false;
   if(screenId==='play')pauseGame();
   else if(screenId==='settings')show(returnScreen);
+  else if(screenId==='preview')show('levels');
   else if(screenId==='pause')show('play');
   else show('home');
   return true;
@@ -71,24 +142,17 @@ function home(){
   rule(195,216,68);
   scarab(195,445);ball(195,445,1,23);
   const fresh=prefs.best.findIndex(n=>!n);
-  button(48,513,294,66,fresh<0?'Играть снова':'Играть  ·  '+(fresh+1)+' уровень',()=>start(Math.max(0,fresh)),true,21);
-  button(48,598,294,56,'Выбор уровня',()=>show('levels'));
+  button(48,513,294,66,fresh<0?'Играть снова':'Играть  ·  '+(fresh+1)+' уровень',()=>preview(Math.max(0,fresh)),true,21);
+  button(48,598,294,56,'Выбор уровня',selectChapter);
   button(48,670,294,56,'Как играть',()=>show('help'));
   rule(195,753,40);
 }
 function menu(){
   blit(landscape);box(0,0,390,780,0,'#041a2bea');
   if(screenId==='levels'){
-    header('Выбор уровня');
-    levels.forEach(([name,count],i)=>{
-      let y=119+i*124;
-      button(21,y,348,98,'',()=>start(i));
-      ball(66,y+49,i,26);
-      label(i+1,66,y+49,21,ink);
-      label(name,210,y+34,18);
-      label(prefs.best[i]?'Рекорд  ·  '+prefs.best[i]:count+' шаров',210,y+66,14,teal);
-      label('›',342,y+49,28,gold);
-    });
+    chapter();
+  }else if(screenId==='preview'){
+    briefing();
   }else if(screenId==='settings'){
     header('Настройки');
     label('Частота кадров',195,162,21);
@@ -102,6 +166,8 @@ function menu(){
         prefs[key]=!prefs[key];save();if(key==='vibration')buzz();
       },prefs[key]);
     }
+    if(window.Device)button(48,525,294,54,'Перенести из Giza 0.2',()=>Device.legacy());
+    label(progressStatus||'Рекорды сохраняются на устройстве',195,610,14,teal);
     button(48,643,294,58,'Готово',goBack,true);
   }else{
     header('Как играть');
@@ -116,7 +182,7 @@ function menu(){
 function board(){
   const g=game,{x,y}=gun;
   c.clearRect(0,0,390,780);
-  const key=[g.index,g.score,g.chain.length,...g.uses,g.bomb,measured].join('/');
+  const key=[g.index,g.score,g.remaining,...g.uses,g.bomb,measured].join('/');
   if(key!==hudKey){
     hudKey=key;
     hud=layer(390,120,()=>{
@@ -131,15 +197,21 @@ function drawHeader(g){
   button(18,26,49,49,'Ⅱ',pauseGame,false,20);
   label('УРОВЕНЬ '+(g.index+1),135,37,13,teal);
   label(g.score,135,63,24);
-  label('ШАРОВ',254,37,13,teal);label(g.chain.length,254,63,23);
+  label('ШАРОВ',254,37,13,teal);label(g.remaining,254,63,23);
   button(322,26,49,49,'⚙',settings,false,25);
   label(measured?measured+' FPS':'… FPS',195,15,12,teal);
 }
 function drawPieces(g,x,y){
-  const pct=Math.min(1,g.head/g.path.length);
-  box(22,93,346,5,3,'#224253');box(22,93,346*pct,5,3,pct>.8?'#ff625d':gold);
+  const w=346/g.lanes.length;
+  g.lanes.forEach((l,k)=>{
+    const pct=Math.min(1,l.head/l.path.length);
+    box(22+k*w,93,w-5,5,2,'#224253');
+    if(l.chain.length)box(22+k*w,93,(w-5)*pct,5,2,pct>.8?'#ff625d':l.factor>1.4?'#ff9b41':gold);
+    if(!g.freeze && l.factor>1.4 && l.chain.length)label('×'+l.factor.toFixed(1),22+w*(k+.5),110,13,gold);
+  });
   if(aim){
-    const targets=Array.from({length:g.visible()},(_,i)=>g.pos(i));
+    const targets=[];
+    for(const lane of g.lanes)for(let i=0;i<lane.visible();i++)targets.push(lane.pos(i));
     for(let r=47;r<500;r+=13){
       const p={x:x+Math.cos(g.angle)*r,y:y+Math.sin(g.angle)*r};
       if(p.y<110||p.y>645)break;
@@ -147,16 +219,7 @@ function drawPieces(g,x,y){
       circle(p.x,p.y,2.3,white);
     }
   }
-  const inserting=g.motion && g.motion.type==='insert'?g.motion.index:-1;
-  for(let i=g.visible()-1;i>=0;i--){
-    if(i===inserting)continue;
-    const p=g.pos(i);ball(p.x,p.y,g.chain[i]);
-  }
-  if(inserting>=0){
-    const p=g.pos(inserting),u=g.motion.elapsed/g.motion.duration;
-    circle(p.x,p.y,14+5*u,null,'rgba(255,232,158,'+(1-u)+')',2);
-    ball(p.x,p.y,g.chain[inserting],14+1.4*Math.sin(Math.PI*u));
-  }
+  for(const lane of g.lanes)drawLane(lane);
   scarab(x,y);
   c.save();c.translate(x,y);c.rotate(g.angle);
   poly([31,-11,48,0,31,11],gold,ink,2);c.restore();
@@ -198,12 +261,12 @@ function overlay(g){
   label(paused?'Пауза':win?'Победа!':'Ворота открыты',195,247,29,gold);
   label(levels[g.index][0]+'  ·  '+g.score+' очк.',195,291,17);
   rule(195,321,96);
-  button(59,355,272,56,paused?'Продолжить':win?(g.index===4?'К уровням':'Следующий уровень'):'Ещё раз',()=>{
+  button(59,355,272,56,paused?'Продолжить':win?(g.index===levels.length-1?'К уровням':'Следующий уровень'):'Ещё раз',()=>{
     if(paused)show('play');
-    else if(win && g.index===4)show('levels');
-    else start(g.index+(win?1:0));
+    else if(win && g.index===levels.length-1)show('levels');
+    else preview(g.index+(win?1:0));
   },true);
-  button(59,431,272,54,paused||win?'Начать заново':'К уровням',()=>paused||win?start(g.index):show('levels'));
+  button(59,431,272,54,paused||win?'Начать заново':'К уровням',()=>paused||win?preview(g.index):show('levels'));
   button(59,504,272,54,'Главное меню',()=>show('home'));
 }
 function draw(){
@@ -277,3 +340,16 @@ function frame(now){
   }else draw();
 }
 draw();requestAnimationFrame(frame);
+
+function drawLane(g){
+  const inserting=g.motion && g.motion.type==='insert'?g.motion.index:-1;
+  for(let i=g.visible()-1;i>=0;i--){
+    if(i===inserting)continue;
+    const p=g.pos(i);ball(p.x,p.y,g.chain[i]);
+  }
+  if(inserting>=0){
+    const p=g.pos(inserting),u=g.motion.elapsed/g.motion.duration;
+    circle(p.x,p.y,14+5*u,null,'rgba(255,232,158,'+(1-u)+')',2);
+    ball(p.x,p.y,g.chain[inserting],14+1.4*Math.sin(Math.PI*u));
+  }
+}
