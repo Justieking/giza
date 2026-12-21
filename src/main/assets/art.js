@@ -118,20 +118,15 @@ const landscape=layer(390,780,()=>{
 });
 function track(g){
   return layer(390,780,()=>{
-    blit(landscape);
-    box(0,0,390,780,0,'#00172bee');
-    for(let x=0;x<420;x+=36) for(let y=0;y<800;y+=36){
-      poly([x-18,y,x,y-18,x+18,y,x,y+18,x-18,y],null,'#79bab413');
-      diamond(x,y,2,'#f6db981a');
-    }
+    nile(g.index);
     c.lineCap='round';c.lineJoin='round';
     c.beginPath();
     for(let i=0;i<g.path.length;i+=3)c.lineTo(g.path[i].x,g.path[i].y);
-    for(const [w,col] of [[40,'#010c19'],[37,'#ad804a'],[34,'#114054'],[29,'#03111e']]) paint(null,col,w);
+    for(const [w,col] of [[42,'#05152b88'],[38,'#ffcf71'],[35,'#69432b'],[32,'#14616b'],[29,'#08233a']]) paint(null,col,w);
     for(let i=0;i<g.path.length;i+=24){
       const p=g.path[i],q=g.point(i+3);
       c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(q.y-p.y,q.x-p.x));
-      poly([-3,-5,2,0,-3,5],null,'#255261',2);c.restore();
+      poly([-3,-5,2,0,-3,5],null,'#397080',2);c.restore();
     }
     const end=g.path[g.path.length-1];
     circle(end.x,end.y,23,'#512532',gold,2);
@@ -175,4 +170,82 @@ function icon(type,x,y,color){
     poly([-14,-12,-11,0,-2,-7],color);
   }
   c.restore();
+}
+// Paint the scenery just once per level, on a separate canvas behind the moving pieces.
+function nile(index){
+  const palettes=[
+    ['#174075','#ef8482','#ffce78','#83445d','#165173','#42a6a7'],
+    ['#103863','#38b6c3','#fff0af','#246483','#075b80','#5adacb'],
+    ['#35266d','#c070af','#ffc18c','#65437d','#303172','#b680ae'],
+    ['#091951','#394fa0','#b4deff','#263e78','#0e3162','#4685c5'],
+    ['#421f52','#dc5758','#ffd772','#79374d','#4b254e','#cf6252']
+  ];
+  const [top,sky,light,stone,deep,water]=palettes[index];
+  let seed=143+index;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  box(0,0,390,780,0,gradient(0,402,top,sky,light));
+  for(let j=0;j<75;j++)diamond(rand()*390,rand()*220,rand()*2,'#fff9dcaa');
+  const sun=[232,152,238,148,214][index];
+  for(let r=114;r>42;r-=12)circle(sun,239,r,light+'1c');
+  circle(sun,239,48,index===3?'#edfaff':'#fff4c2');
+  circle(sun,239,56,null,light+'8a');
+  for(let i=0;i<24;i++){
+    let x=rand()*410,y=170+rand()*125;
+    poly([x-75,y,x+14,y-3,x+56,y],light+'56');
+  }
+  for(let [x,y] of [[120,218],[145,207],[102,202],[279,253]]){
+    poly([x-8,y-3,x-3,y-2,x,y+1,x+4,y-3,x+9,y-4],null,stone,1.5);
+  }
+  // Far bank and the sunlit faces of the necropolis.
+  poly([0,314,86,290,151,316,224,288,268,293,390,269,390,405,0,405],stone+'69');
+  for(let [x,y,w] of [[326,283,115],[64,276,120],[168,234,154]]){
+    const bottom=376;
+    poly([x-w,bottom,x,y,x+w,bottom],gradient(y,bottom-y,light,stone));
+    poly([x,y,x+w,bottom,x-14,bottom],gradient(y,bottom-y,stone,deep));
+    for(let j=1;j<=19;j++){
+      const h=y+(bottom-y)*j/20;
+      poly([x-w*j/20,h,x-14*j/20,h],null,stone+'45',1);
+    }
+    poly([x,y,x-w*.11,y+(bottom-y)*.11,x+w*.11,y+(bottom-y)*.11],light);
+  }
+  for(let i=0;i<35;i++){
+    const x=rand()*390,h=rand()*22;
+    box(x,375-h,10+rand()*16,24+h,1,stone);
+  }
+  box(0,380,390,400,0,gradient(380,315,water,deep,'#10223c'));
+  for(let i=0;i<295;i++){
+    const y=380+rand()*250,x=rand()*390;
+    box(x,y,4+rand()*34,rand()*2+.5,1,Math.abs(x-sun)<(y-350)*.35?light+'88':water+'80');
+  }
+  for(let [x,y,s] of [[250,468,1],[109,420,.55]]){
+    c.save();c.translate(x,y);c.scale(s,s);
+    poly([-30,0,26,0,17,8,-19,8],deep);
+    poly([-3,0,-3,-60],null,deep,2);
+    poly([-1,-59,23,-7,-1,-12],light);
+    poly([-6,-48,-26,-10,-6,-7],'#fff3c7');
+    c.restore();
+  }
+  for(const dir of [1,-1]){
+    c.save();c.translate(dir===1?0:390,0);c.scale(dir,1);
+    poly([0,454,53,468,130,556,68,585,216,680,0,720],deep);
+    for(let [x,y,s] of [[11,279,1.2],[48,389,.65],[71,513,.87]]){
+      c.save();c.translate(x,y);c.scale(s,s);
+      poly([-3,0,3,0,-1,72,-10,157,-24,157,-8,70],'#0e2940');
+      for(let i=0;i<9;i++){
+        c.save();c.rotate(i*.56-2.65);
+        c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(29,-60,68,-16);
+        c.quadraticCurveTo(40,-34,0,0);paint('#0e2940');
+        for(let j=1;j<=9;j++){
+          let h=-Math.sin(j*.25)*29;
+          poly([j*6,h,j*6+7,h-2,j*7,h+12],'#0e2940');
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  box(0,0,390,780,0,'#071c3529');
+  box(0,0,390,160,0,gradient(0,160,'#05162bfa','#05162bc9','#05162b00'));
+  box(0,560,390,220,0,gradient(560,170,'#07182a00','#07182afa'));
 }

@@ -7,6 +7,34 @@ import android.webkit.*;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private int requestedRate = 120;
+
+    private void requestDisplayRate() {
+        Display display = web.getDisplay();
+        if (display == null) return;
+        Display.Mode current = display.getMode();
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        int modeId = 0;
+        float target = requestedRate;
+        float nearest = Float.MAX_VALUE;
+        // Prefer a matching mode at the existing resolution. For a 30 fps cap
+        // keep 60 Hz when supported, so the game can draw every other vsync.
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() != current.getPhysicalWidth()
+                    || mode.getPhysicalHeight() != current.getPhysicalHeight()) continue;
+            float hz = mode.getRefreshRate();
+            float error = Math.abs(hz - Math.max(60, requestedRate));
+            if (error < nearest && hz >= requestedRate - 1) {
+                target = hz;
+                modeId = mode.getModeId();
+                nearest = error;
+            }
+        }
+        params.preferredDisplayModeId = modeId;
+        params.preferredRefreshRate = target;
+        getWindow().setAttributes(params);
+        if (Build.VERSION.SDK_INT >= 35) web.setRequestedFrameRate(requestedRate);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -41,16 +69,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void fps(int rate) {
             if (rate != 30 && rate != 60 && rate != 90 && rate != 120) return;
             runOnUiThread(() -> {
-                WindowManager.LayoutParams params = getWindow().getAttributes();
-                params.preferredRefreshRate = rate;
-                getWindow().setAttributes(params);
+                requestedRate = rate;
+                requestDisplayRate();
             });
         }
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) getWindow().getDecorView().setSystemUiVisibility(5894);
+        if (focus) {
+            getWindow().getDecorView().setSystemUiVisibility(5894);
+            requestDisplayRate();
+        }
         else web.evaluateJavascript("window.pauseGame && pauseGame()", null);
     }
     @Override protected void onPause() {

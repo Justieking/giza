@@ -7,7 +7,8 @@
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
 body{margin:0;background:#061928;display:grid;place-items:center;height:100vh;overflow:hidden}
-canvas{display:block;width:min(100vw,50vh);height:min(200vw,100vh)}
+canvas{grid-area:1/1;display:block;width:min(100vw,50vh);height:min(200vw,100vh)}
+canvas[aria-label]{z-index:1;will-change:transform}
 </style>
 <canvas width="780" height="1560" aria-label="Giza — собери три шара одного цвета"></canvas>
 <script src="game.js"></script>

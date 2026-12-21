@@ -23,7 +23,7 @@ test('boosts, swap, limited charges',()=>{
   g.next=9;g.swap();assert.equal(g.current,9);g.swap();
   g.boost(0);g.tick(1);assert.equal(g.head,h);
   g.boost(2);assert.ok(g.head<h);g.boost(2);assert.equal(g.uses[2],0);
-  g.boost(1);g.boost(1);g.shoot(0);g.hit(3);
+  g.tick(.5);g.boost(1);g.boost(1);g.shoot(0);g.hit(3);
   assert.equal(g.chain.length,33);assert.equal(g.uses[1],1);
 });
 test('each level can be cleared using aimed shots without boosters',()=>{
@@ -49,4 +49,44 @@ test('each level can be cleared using aimed shots without boosters',()=>{
       assert.equal(g.result,'win','level '+(i+1));
     }
   }finally{Math.random=original}
+});
+test('continuous movement on every single frame at 120 FPS',()=>{
+  const g=new Game(0);
+  let p=g.pos(0);
+  for(let i=0;i<360;i++){
+    g.tick(1/120);
+    const q=g.pos(0);
+    assert.ok(Math.abs(dist(p,q)-g.speed/120)<.001);
+    p=q;
+  }
+});
+test('insertion starts at contact and closes the gap before the next shot',()=>{
+  const g=new Game(0);
+  g.chain=[2,1,0,0,2,1,0];
+  const p=g.pos(2),lead=g.pos(0);
+  g.shot={x:p.x+22,y:p.y,color:0};
+  g.hit(2);
+  const k=g.motion.index;
+  assert.equal(dist(lead,g.pos(0)),0);
+  assert.ok(Math.abs(dist(g.pos(k),p)-22)<.01);
+  g.tick(.066);
+  assert.ok(Math.abs(dist(lead,g.pos(0))-D/2)<.1);
+  assert.equal(g.score,0);
+  g.tick(.07);
+  assert.equal(g.motion.type,'close');
+  assert.equal(g.score,30);
+  g.shoot(.3);
+  assert.equal(g.shot,null);
+  g.tick(.2);
+  assert.ok(g.shot);
+  assert.equal(g.motion,null);
+});
+test('rollback starts in place and moves gradually',()=>{
+  const g=new Game(0), p=g.pos(0);
+  g.boost(2);
+  assert.equal(dist(p,g.pos(0)),0);
+  g.tick(.23);
+  assert.ok(Math.abs(dist(p,g.pos(0))-3*D)<1);
+  g.tick(.23);
+  assert.equal(g.motion,null);
 });

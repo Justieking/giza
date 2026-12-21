@@ -1,10 +1,11 @@
-const prefs={fps:60,sound:true,vibration:true,best:[0,0,0,0,0]};
+const prefs={fps:120,sound:true,vibration:true,best:[0,0,0,0,0]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('giza1')))}catch{}
 function save(){
   try{localStorage.setItem('giza1',JSON.stringify(prefs))}catch{}
   if(window.Device) Device.fps(prefs.fps);
 }
 save();
+let hud, hudKey='', hudButtons=[];
 let screenId='home',returnScreen='home',game,field,buttons=[],particles=[],aim=false,audio;
 const buzz=()=>{if(prefs.vibration && window.Device) Device.buzz()};
 function tone(freq,duration=.09,delay=0){
@@ -26,10 +27,16 @@ function effect(type,p,value){
   }
 }
 function show(id){
-  screenId=id;aim=false;draw();
+  screenId=id;aim=false;
+  if(id==='play'){last=due=sampleStart=sampleCount=measured=0}
+  draw();
 }
 function start(i){
-  game=new Game(i,effect);field=track(game);particles=[];
+  if(field)field.remove();
+  game=new Game(i,effect);
+  field=track(game);
+  canvas.before(field);
+  particles=[];hudKey='';
   show('play');
 }
 function settings(){returnScreen=screenId;show('settings')}
@@ -108,24 +115,47 @@ function menu(){
 }
 function board(){
   const g=game,{x,y}=gun;
-  blit(field);
+  c.clearRect(0,0,390,780);
+  const key=[g.index,g.score,g.chain.length,...g.uses,g.bomb,measured].join('/');
+  if(key!==hudKey){
+    hudKey=key;
+    hud=layer(390,120,()=>{
+      drawHeader(g);
+    });
+    hudButtons=buttons.slice();
+  }else buttons=hudButtons.slice();
+  blit(hud,0,0,390,120);
+  drawPieces(g,x,y);
+}
+function drawHeader(g){
   button(18,26,49,49,'Ⅱ',pauseGame,false,20);
   label('УРОВЕНЬ '+(g.index+1),135,37,13,teal);
   label(g.score,135,63,24);
   label('ШАРОВ',254,37,13,teal);label(g.chain.length,254,63,23);
   button(322,26,49,49,'⚙',settings,false,25);
+  label(measured?measured+' FPS':'… FPS',195,15,12,teal);
+}
+function drawPieces(g,x,y){
   const pct=Math.min(1,g.head/g.path.length);
   box(22,93,346,5,3,'#224253');box(22,93,346*pct,5,3,pct>.8?'#ff625d':gold);
   if(aim){
+    const targets=Array.from({length:g.visible()},(_,i)=>g.pos(i));
     for(let r=47;r<500;r+=13){
       const p={x:x+Math.cos(g.angle)*r,y:y+Math.sin(g.angle)*r};
       if(p.y<110||p.y>645)break;
-      if(g.chain.slice(0,g.visible()).some((_,i)=>dist(p,g.pos(i))<D))break;
+      if(targets.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<D*D))break;
       circle(p.x,p.y,2.3,white);
     }
   }
+  const inserting=g.motion && g.motion.type==='insert'?g.motion.index:-1;
   for(let i=g.visible()-1;i>=0;i--){
+    if(i===inserting)continue;
     const p=g.pos(i);ball(p.x,p.y,g.chain[i]);
+  }
+  if(inserting>=0){
+    const p=g.pos(inserting),u=g.motion.elapsed/g.motion.duration;
+    circle(p.x,p.y,14+5*u,null,'rgba(255,232,158,'+(1-u)+')',2);
+    ball(p.x,p.y,g.chain[inserting],14+1.4*Math.sin(Math.PI*u));
   }
   scarab(x,y);
   c.save();c.translate(x,y);c.rotate(g.angle);
@@ -135,16 +165,32 @@ function board(){
   if(g.freeze>0)label('Лёд  '+Math.ceil(g.freeze),x,y-56,15,teal);
   if(g.shot)ball(g.shot.x,g.shot.y,g.shot.bomb?5:g.shot.color);
   for(let p of particles)diamond(p.x,p.y,p.t*11,p.col);
+  const boostKey=g.uses.join('/')+g.bomb;
+  if(boostKey!==boostCache.key){
+    const n=buttons.length;
+    boostCache.layer=layer(390,100,()=>{
+      c.translate(0,-650);
+      drawBoosts(g);
+    });
+    boostCache.key=boostKey;
+    boostCache.buttons=buttons.slice(n);
+  }else buttons.push(...boostCache.buttons);
+  blit(boostCache.layer,0,650,390,100);
+  if(screenId!=='play')overlay(g);
+}
+const boostCache={};
+function drawBoosts(g){
   ['Лёд','Бомба','Откат'].forEach((str,k)=>{
     let left=12+k*124;
-    button(left,665,118,79,'',()=>g.boost(k),k===1&&g.bomb);
+    button(left,665,118,79,'',()=>game.boost(k),k===1&&g.bomb);
     const col=g.uses[k]?teal:'#70919d';
     if(k===1)ball(left+51,690,5,16);
     else icon(k?'back':'ice',left+51,690,col);
     label(g.uses[k],left+88,690,17,k===1&&g.bomb?ink:gold);
     label(str,left+59,722,15,k===1&&g.bomb?ink:white);
   });
-  if(screenId==='play')return;
+}
+function overlay(g){
   buttons=[];
   box(0,0,390,780,0,'#000d1bc9');
   box(30,188,330,414,25,gradient(188,414,'#164458','#07192c'),gold,2);
@@ -201,15 +247,23 @@ canvas.onpointerup=e=>{
   }
   pressed=null;aim=false;
 };
-let last=0,due=0;
+let last=0,due=0,sampleStart=0,sampleCount=0,measured=0;
 function frame(now){
   requestAnimationFrame(frame);
-  if(screenId!=='play'){last=due=now;return}
-  if(now+.6<due)return;
+  if(screenId!=='play')return;
+  // At 120 run on every display callback. Accumulate deadlines for lower caps.
   const period=1000/prefs.fps;
-  due=Math.max(due+period,now+period*.5);
-  const dt=Math.min(.06,(now-last)/1000);
+  if(prefs.fps<120 && now+.8<due)return;
+  if(!due || now-due>=period)due=now;
+  due+=period;
+  const dt=last?Math.min(.075,(now-last)/1000):0;
   last=now;
+  if(!sampleStart)sampleStart=now;
+  else sampleCount++;
+  if(now-sampleStart>=1000){
+    measured=Math.round(sampleCount*1000/(now-sampleStart));
+    sampleStart=now;sampleCount=0;
+  }
   game.tick(dt);
   particles=particles.filter(p=>{
     p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=330*dt;p.t-=dt;return p.t>0;
