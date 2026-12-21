@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.8.2' }
+android {
+    namespace 'kz.giza'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'kz.giza.marble'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+    }
+}
