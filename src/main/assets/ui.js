@@ -1,0 +1,224 @@
+const prefs={fps:60,sound:true,vibration:true,best:[0,0,0,0,0]};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('giza1')))}catch{}
+function save(){
+  try{localStorage.setItem('giza1',JSON.stringify(prefs))}catch{}
+  if(window.Device) Device.fps(prefs.fps);
+}
+save();
+let screenId='home',origin='home',game,field,buttons=[],particles=[],aim=false,audio;
+const buzz=()=>{if(prefs.vibration && window.Device) Device.buzz()};
+function tone(freq,duration=.09,delay=0){
+  if(!prefs.sound || !audio)return;
+  const osc=audio.createOscillator(), volume=audio.createGain(),t=audio.currentTime+delay;
+  osc.type='sine';osc.frequency.value=freq;
+  volume.gain.setValueAtTime(.001,t);
+  volume.gain.linearRampToValueAtTime(.14,t+.008);
+  volume.gain.exponentialRampToValueAtTime(.001,t+duration);
+  osc.connect(volume);volume.connect(audio.destination);
+  osc.start(t);osc.stop(t+duration);
+}
+function effect(type,p,value){
+  if(type==='shot')tone(330,.055);
+  if(type==='boost'){tone(740);tone(990,.2,.08);buzz()}
+  if(type==='match'){tone(520+value*135,.22);buzz()}
+  if(type==='pop')for(let i=0;i<8;i++){
+    particles.push({...p,vx:Math.random()*220-110,vy:Math.random()*220-140,t:.42,col:colors[value][0]});
+  }
+}
+function show(id){
+  screenId=id;aim=false;draw();
+}
+function start(i){
+  game=new Game(i,effect);field=track(game);particles=[];
+  show('play');
+}
+function settings(){origin=screenId;show('settings')}
+function pauseGame(){if(screenId==='play')show('pause')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseGame()});
+function goBack(){
+  if(screenId==='home')return false;
+  if(screenId==='play')pauseGame();
+  else if(screenId==='settings')show(origin);
+  else if(screenId==='pause')show('play');
+  else show('home');
+  return true;
+}
+function button(x,y,w,h,title,fn,active=false,size=17){
+  buttons.push({x,y,w,h,fn});
+  box(x,y+4,w,h,15,active?'#94461a':'#020e19');
+  box(x,y,w,h,15,active?gradient(y,h,'#ffeb99','#ffb43d','#f7952b'):gradient(y,h,'#1a4c60','#0a2a40'),active?'#fff1b7':'#508091',1.5);
+  box(x+4,y+4,w-8,h-8,12,null,active?'#b95a2155':'#ffffff13');
+  label(title,x+w/2,y+h/2+1,size,active?'#44220e':white);
+}
+function header(str){
+  button(19,29,48,48,'‹',goBack,false,32);
+  label(str,200,54,23,gold);
+}
+function home(){
+  blit(landscape);
+  button(320,24,48,48,'⚙',settings,false,26);
+  label('GIZA',195,137,89,'#542f28','bold','serif');
+  label('GIZA',195,132,89,gradient(93,73,'#fffad8','#ffdf80','#e59036'),'bold','serif');
+  label('С О К Р О В И Щ А   Н И Л А',195,195,13,white);
+  rule(195,216,68);
+  scarab(195,445);ball(195,445,1,23);
+  const fresh=prefs.best.findIndex(n=>!n);
+  button(48,513,294,66,fresh<0?'Играть снова':'Играть  ·  '+(fresh+1)+' уровень',()=>start(Math.max(0,fresh)),true,21);
+  button(48,598,294,56,'Выбор уровня',()=>show('levels'));
+  button(48,670,294,56,'Как играть',()=>show('help'));
+  rule(195,753,40);
+}
+function menu(){
+  blit(landscape);box(0,0,390,780,0,'#041a2bea');
+  if(screenId==='levels'){
+    header('Выбор уровня');
+    levels.forEach(([name,count],i)=>{
+      let y=119+i*124;
+      button(21,y,348,98,'',()=>start(i));
+      ball(66,y+49,i,26);
+      label(i+1,66,y+49,21,ink);
+      label(name,210,y+34,18);
+      label(prefs.best[i]?'Рекорд  ·  '+prefs.best[i]:count+' шаров',210,y+66,14,teal);
+      label('›',342,y+49,28,gold);
+    });
+  }else if(screenId==='settings'){
+    header('Настройки');
+    label('Частота кадров',195,162,21);
+    [30,60,90,120].forEach((rate,i)=>button(23+i*88,202,79,53,rate,()=>{
+      prefs.fps=rate;save();
+    },prefs.fps===rate));
+    label('Доступный FPS зависит от экрана',195,287,14,'#add0dc','normal');
+    for(let [key,title,y] of [['sound','Звук',355],['vibration','Вибрация',434]]){
+      label(title,101,y+25,19);
+      button(220,y,124,50,prefs[key]?'Вкл':'Выкл',()=>{
+        prefs[key]=!prefs[key];save();if(key==='vibration')buzz();
+      },prefs[key]);
+    }
+    button(48,643,294,58,'Готово',goBack,true);
+  }else{
+    header('Как играть');
+    [0,0,0].forEach((n,i)=>ball(150+i*45,143,n,23));
+    ['Собери в ряд три шара одного цвета','или больше, пока цепочка не дошла','до красных ворот.','','Веди пальцем, чтобы прицелиться.','Отпусти, чтобы выстрелить.','Коснись скарабея, чтобы поменять','текущий шар со следующим.'].forEach((s,i)=>label(s,195,202+i*26,17,white,'normal'));
+    rule(195,426,115);
+    ['Лёд останавливает цепочку на 6 с','Бомба убирает до семи шаров','Откат отодвигает цепочку назад'].forEach((s,i)=>label(s,195,474+i*44,16,teal));
+    label('Запас обновляется при старте уровня.',195,612,14);
+    button(48,669,294,56,'Понятно',goBack,true);
+  }
+}
+function board(){
+  const g=game,{x,y}=gun;
+  blit(field);
+  button(18,26,49,49,'Ⅱ',pauseGame,false,20);
+  label('УРОВЕНЬ '+(g.index+1),135,37,13,teal);
+  label(g.score,135,63,24);
+  label('ШАРОВ',254,37,13,teal);label(g.chain.length,254,63,23);
+  button(322,26,49,49,'⚙',settings,false,25);
+  const pct=Math.min(1,g.head/g.path.length);
+  box(22,93,346,5,3,'#224253');box(22,93,346*pct,5,3,pct>.8?'#ff625d':gold);
+  if(aim){
+    for(let r=47;r<500;r+=13){
+      const p={x:x+Math.cos(g.angle)*r,y:y+Math.sin(g.angle)*r};
+      if(p.y<110||p.y>645)break;
+      if(g.chain.slice(0,g.visible()).some((_,i)=>dist(p,g.pos(i))<D))break;
+      circle(p.x,p.y,2.3,white);
+    }
+  }
+  for(let i=g.visible()-1;i>=0;i--){
+    const p=g.pos(i);ball(p.x,p.y,g.chain[i]);
+  }
+  scarab(x,y);
+  c.save();c.translate(x,y);c.rotate(g.angle);
+  poly([31,-11,48,0,31,11],gold,ink,2);c.restore();
+  ball(x,y,g.bomb?5:g.current,22);
+  circle(x,y+42,14,ink,gold,1.5);ball(x,y+42,g.next,12);
+  if(g.freeze>0)label('Лёд  '+Math.ceil(g.freeze),x,y-56,15,teal);
+  if(g.shot)ball(g.shot.x,g.shot.y,g.shot.bomb?5:g.shot.color);
+  for(let p of particles)diamond(p.x,p.y,p.t*11,p.col);
+  ['Лёд','Бомба','Откат'].forEach((str,k)=>{
+    let left=12+k*124;
+    button(left,665,118,79,'',()=>g.boost(k),k===1&&g.bomb);
+    const col=g.uses[k]?teal:'#70919d';
+    if(k===1)ball(left+51,690,5,16);
+    else label(k?'↶':'❄',left+51,690,29,col);
+    label(g.uses[k],left+88,690,17,k===1&&g.bomb?ink:gold);
+    label(str,left+59,722,15,k===1&&g.bomb?ink:white);
+  });
+  if(screenId==='play')return;
+  buttons=[];
+  box(0,0,390,780,0,'#000d1bc9');
+  box(30,188,330,414,25,gradient(188,414,'#164458','#07192c'),gold,2);
+  const win=g.result==='win',paused=screenId==='pause';
+  label(paused?'Пауза':win?'Победа!':'Ворота открыты',195,247,29,gold);
+  label(levels[g.index][0]+'  ·  '+g.score+' очк.',195,291,17);
+  rule(195,321,96);
+  button(59,355,272,56,paused?'Продолжить':win?(g.index===4?'К уровням':'Следующий уровень'):'Ещё раз',()=>{
+    if(paused)show('play');
+    else if(win && g.index===4)show('levels');
+    else start(g.index+(win?1:0));
+  },true);
+  button(59,431,272,54,paused||win?'Начать заново':'К уровням',()=>paused||win?start(g.index):show('levels'));
+  button(59,504,272,54,'Главное меню',()=>show('home'));
+}
+function draw(){
+  buttons=[];
+  if(screenId==='home')home();
+  else if(['play','pause','result'].includes(screenId))board();
+  else menu();
+}
+function pointer(e){
+  const rect=canvas.getBoundingClientRect();
+  return {x:(e.clientX-rect.left)*390/rect.width,y:(e.clientY-rect.top)*780/rect.height};
+}
+let pressed=null;
+canvas.onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  canvas.setPointerCapture(e.pointerId);
+  if(window.AudioContext && prefs.sound){
+    audio=audio||new AudioContext();audio.resume();
+  }
+  const p=pointer(e);
+  pressed=buttons.find(b=>inside(p,b));
+  if(!pressed&&screenId==='play'&&p.y>98&&p.y<665){
+    aim=true;canvas.onpointermove(e);
+  }
+};
+function inside(p,b){return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h}
+canvas.onpointermove=e=>{
+  if(!aim||!e.isPrimary)return;
+  let p=pointer(e);
+  game.angle=Math.atan2(p.y-gun.y,p.x-gun.x);
+};
+canvas.onpointercancel=()=>{aim=false;pressed=null};
+canvas.onpointerup=e=>{
+  if(!e.isPrimary)return;
+  const p=pointer(e);
+  if(pressed && inside(p,pressed)){
+    pressed.fn();tone(610,.055);draw();
+  }else if(aim && screenId==='play'){
+    if(dist(p,gun)<45)game.swap();
+    else game.shoot(Math.atan2(p.y-gun.y,p.x-gun.x));
+  }
+  pressed=null;aim=false;
+};
+let last=0,due=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  if(screenId!=='play'){last=due=now;return}
+  if(now+.6<due)return;
+  const period=1000/prefs.fps;
+  due=Math.max(due+period,now+period*.5);
+  const dt=Math.min(.06,(now-last)/1000);
+  last=now;
+  game.tick(dt);
+  particles=particles.filter(p=>{
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=330*dt;p.t-=dt;return p.t>0;
+  });
+  if(game.result){
+    if(game.result==='win'){
+      prefs.best[game.index]=Math.max(prefs.best[game.index],game.score);save();
+      [523,659,784,1046].forEach((f,i)=>tone(f,.3,.11*i));
+    }else tone(147,.42);
+    show('result');
+  }else draw();
+}
+draw();requestAnimationFrame(frame);

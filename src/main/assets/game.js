@@ -40,7 +40,7 @@ class Game {
     this.chain=[];
     while(this.chain.length<count){
       const color=Math.floor(Math.random()*colors);
-      if(this.chain.at(-1)===color) continue;
+      if(this.chain[this.chain.length-1]===color) continue;
       this.chain.push(color);
       if(this.chain.length<count && Math.random()<.59) this.chain.push(color);
     }
