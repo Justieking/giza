@@ -53,7 +53,16 @@ const gems=colors.map(([light,mid,low],i)=>layer(64,64,()=>{
   [light,mid,low,mid].forEach((v,k)=>g.addColorStop([0,.51,.88,1][k],v));
   circle(32,34,30,'#0008');circle(32,31,28,g,'#060d21',2);
   circle(32,31,26,null,light+'88',1.5);
-  label(['◆','●','▲','✦','⬟','✹'][i],33,34,24,i===5?gold:'#fff9');
+  const mark='#fffd';
+  if(i===0)diamond(32,33,10,mark);
+  if(i===1)circle(32,33,7,null,mark,4);
+  if(i===2)poly([32,23,42,41,22,41],mark);
+  if(i===3)for(let k of [-1,1])poly([25,33-7*k,39,33+7*k],null,mark,5);
+  if(i===4)poly([23,33,29,39,42,26],null,mark,5);
+  if(i===5){
+    circle(32,35,14,ink,gold,2);
+    poly([32,21,37,15,44,17],null,gold,3);diamond(46,16,6,gold);
+  }
   c.save();c.translate(20,15);c.rotate(-.55);
   c.beginPath();c.ellipse(0,0,8,4,0,0,7);paint('#fffe');c.restore();
   circle(35,10,2,'white');
@@ -143,5 +152,27 @@ function scarab(x,y){
   circle(0,0,37,'#061522','#bc8040',3);
   circle(0,0,33,'#124756',gold,2);
   circle(0,0,26,'#071528','#b68945',2);
+  c.restore();
+}
+
+function icon(type,x,y,color){
+  c.save();c.translate(x,y);c.lineCap='round';
+  if(type==='settings'){
+    for(let i=0;i<8;i++){
+      box(-2,-12,4,6,1,color);c.rotate(Math.PI/4);
+    }
+    circle(0,0,9,color);circle(0,0,4,ink);
+  }else if(type==='pause'){
+    for(let x of [-7,2])box(x,-9,5,18,1,color);
+  }else if(type==='ice'){
+    for(let i=0;i<6;i++){
+      poly([0,0,0,-13],null,color,2);
+      poly([-4,-10,0,-6,4,-10],null,color,2);
+      c.rotate(Math.PI/3);
+    }
+  }else{
+    c.beginPath();c.arc(0,0,10,-2.75,2.3);paint(null,color,3);
+    poly([-14,-12,-11,0,-2,-7],color);
+  }
   c.restore();
 }

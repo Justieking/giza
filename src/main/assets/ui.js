@@ -5,7 +5,7 @@ function save(){
   if(window.Device) Device.fps(prefs.fps);
 }
 save();
-let screenId='home',origin='home',game,field,buttons=[],particles=[],aim=false,audio;
+let screenId='home',returnScreen='home',game,field,buttons=[],particles=[],aim=false,audio;
 const buzz=()=>{if(prefs.vibration && window.Device) Device.buzz()};
 function tone(freq,duration=.09,delay=0){
   if(!prefs.sound || !audio)return;
@@ -32,13 +32,13 @@ function start(i){
   game=new Game(i,effect);field=track(game);particles=[];
   show('play');
 }
-function settings(){origin=screenId;show('settings')}
+function settings(){returnScreen=screenId;show('settings')}
 function pauseGame(){if(screenId==='play')show('pause')}
 document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseGame()});
 function goBack(){
   if(screenId==='home')return false;
   if(screenId==='play')pauseGame();
-  else if(screenId==='settings')show(origin);
+  else if(screenId==='settings')show(returnScreen);
   else if(screenId==='pause')show('play');
   else show('home');
   return true;
@@ -48,7 +48,8 @@ function button(x,y,w,h,title,fn,active=false,size=17){
   box(x,y+4,w,h,15,active?'#94461a':'#020e19');
   box(x,y,w,h,15,active?gradient(y,h,'#ffeb99','#ffb43d','#f7952b'):gradient(y,h,'#1a4c60','#0a2a40'),active?'#fff1b7':'#508091',1.5);
   box(x+4,y+4,w-8,h-8,12,null,active?'#b95a2155':'#ffffff13');
-  label(title,x+w/2,y+h/2+1,size,active?'#44220e':white);
+  if(title==='⚙'||title==='Ⅱ') icon(title==='⚙'?'settings':'pause',x+w/2,y+h/2,white);
+  else label(title,x+w/2,y+h/2+1,size,active?'#44220e':white);
 }
 function header(str){
   button(19,29,48,48,'‹',goBack,false,32);
@@ -139,7 +140,7 @@ function board(){
     button(left,665,118,79,'',()=>g.boost(k),k===1&&g.bomb);
     const col=g.uses[k]?teal:'#70919d';
     if(k===1)ball(left+51,690,5,16);
-    else label(k?'↶':'❄',left+51,690,29,col);
+    else icon(k?'back':'ice',left+51,690,col);
     label(g.uses[k],left+88,690,17,k===1&&g.bomb?ink:gold);
     label(str,left+59,722,15,k===1&&g.bomb?ink:white);
   });
