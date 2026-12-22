@@ -1,0 +1,61 @@
+// Injected into a temporary copy of the game by browser-smoke.sh.
+// An old 0.3 profile exercises the 100 to 300 slot upgrade at boot.
+let storedProfile=JSON.stringify({best:Array(100).fill(240),sound:false,vibration:false,fps:90});
+window.Device={
+  fps(){},buzz(){},
+  loadProgress(){return storedProfile},
+  saveProgress(data){storedProfile=data;return true}
+};
+window.addEventListener('load',()=>{
+  // Boot's load callback runs in the same event dispatch as this listener.
+  setTimeout(()=>{
+    const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+    try{
+      check(document.body.dataset.page==='home','Failed to boot');
+      for(const img of document.images)check(img.naturalWidth>0,img.src);
+      check(prefs.best.length===300&&prefs.best[99]===240&&prefs.best[100]===0&&prefs.fps===90,'Progress migration');
+      // Synthetic pointers do not have a platform pointer ID to capture.
+      canvas.setPointerCapture=()=>{};
+      function touch(x,y,expected,x2=x){
+        const rect=canvas.getBoundingClientRect();
+        const event=px=>({isPrimary:true,clientX:rect.left+rect.width*px/390,clientY:rect.top+rect.height*y/780});
+        canvas.onpointerdown(event(x));
+        canvas.onpointerup(event(x2));
+        check(screenId===expected,'Expected '+expected+', found '+screenId);
+      }
+      touch(195,599,'preview');
+      check(selected===100,'Expected level 101');
+      touch(350,50,'levels');
+      touch(270,310,'levels',70);
+      check(page===11,'Swipe to chapter 12');
+      touch(195,709,'atlas');
+      touch(300,709,'atlas');
+      touch(140,617,'levels');
+      touch(137,129,'preview');
+      check(selected===299,'Expected level 300');
+      touch(195,700,'play');
+      check(game.lanes.length===3&&game.index===299,'Final level');
+      touch(65,700,'play');
+      check(game.freeze>0,'Freeze');
+      touch(40,46,'pause');
+      touch(150,435,'play');
+      touch(349,45,'settings');
+      touch(312,476,'settings');
+      check(!prefs.meter,'FPS switch');
+      touch(150,695,'play');
+      touch(68,196,'play');
+      check(!!game.shot,'Shooting');
+      // Exercise the last result screen and the full-campaign menu state.
+      game.lanes.forEach(l=>{l.result='win';l.chain=[];l.score=100});
+      frame(performance.now());
+      check(screenId==='result'&&JSON.parse(storedProfile).best[299]===300,'Saving level 300');
+      touch(160,439,'levels');
+      check(page===29,'Last map');
+      touch(37,49,'home');
+      document.body.dataset.smoke='passed';
+    }catch(error){
+      document.body.dataset.smoke=String(error);
+      console.error(error);
+    }
+  },0);
+});

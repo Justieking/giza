@@ -30,9 +30,18 @@ function pathFor(points) {
   return path;
 }
 
-const chapters=['Пески Гизы','Речной порт','Оазис','Долина царей','Белые скалы','Город солнца','Аллея сфинксов','Лунный храм','Небесный Нил','Трон фараона'];
+const chapters=[
+  'Пески Гизы','Речной порт','Оазис','Долина царей','Белые скалы',
+  'Город солнца','Аллея сфинксов','Лунный храм','Небесный Нил','Трон фараона',
+  'Лотосы Мемфиса','Сад цапель','Медные врата','Башня ветров','Дельта Нила',
+  'Золотые барки','Пурпурный мыс','Крокодилий брод','Шёпот папируса','Печать Исиды',
+  'Путь Ориона','Приют ибиса','Зеркало воды','Чертоги звёзд','Паруса ночи',
+  'Тень Анубиса','Зал созвездий','Вечный огонь','Корона Ра','Сердце Нила'
+];
+const regions=['Земли фараонов','Царство лотоса','Звёздная долина'];
+const perChapter=10;
 const difficulties=['Лёгкий','Средний','Тяжёлый','Очень тяжёлый'];
-const rhythms=['Ровный ход','Волна','Рывок','Двойной рывок','Разгон'];
+const rhythms=['Ровный ход','Волна','Рывок','Двойной рывок','Разгон','Прилив','Пульс','Каскад'];
 const limits=[[2,2,1],[2,1,1],[1,1,1],[1,1,0]];
 const themes=['Причал','Колонны','Святилище','Порог','Водопад','Обелиск','Сокровищница','Лабиринт','Цитадель','Испытание'];
 // Divide the perimeter into independent arcs with a physical gap at each gate.
@@ -80,6 +89,79 @@ for(let i=0;i<100;i++){
   const level=levels[i], routes=i<5?[level[4]]:arcs(i,n);
   Object.assign(level,{routes,tier,boosts:limits[tier],pattern:i<5?0:1+(i-5)%4});
 }
+
+// Two more regions. Each lane is an ordered list of spline controls.
+// The short and long lanes get separate travel speeds below.
+const routesBySize={
+  1:[
+    // Across the dunes
+    [[[44,170],[189,148],[338,177],[330,245],[90,254],[36,323],[48,540],[154,608],[320,586],[350,422],[303,318],[260,366],[272,491],[184,532],[107,466],[102,367]]],
+    // Lotus petals
+    [[[113,444],[40,360],[96,283],[44,203],[117,155],[193,231],[270,155],[346,206],[297,282],[356,360],[297,433],[349,538],[274,611],[194,542],[111,611],[43,550],[62,475]]],
+    // Outer gallery
+    [[[342,150],[119,151],[42,219],[47,542],[126,607],[284,601],[348,526],[351,313],[275,230],[160,235],[113,310],[177,320],[255,309],[278,438],[213,515],[118,493],[115,400]]],
+    // River bend
+    [[[356,604],[263,524],[118,536],[46,458],[57,255],[162,156],[327,171],[349,258],[251,261],[157,230],[115,309],[210,313],[310,362],[351,464]]]
+  ],
+  2:[
+    // Paired wings
+    [[[154,150],[53,196],[48,273],[88,340],[43,404],[51,508],[104,504],[122,572],[155,612]],
+     [[231,169],[308,144],[345,236],[297,315],[348,402],[320,464],[347,542],[298,608],[235,557]]],
+    // Staircases
+    [[[39,378],[41,215],[129,148],[306,160],[351,238],[306,327],[213,310],[113,274],[110,362]],
+     [[346,381],[349,548],[276,611],[95,597],[38,528],[70,441],[139,504],[249,523],[288,436]]],
+    // Two crescents
+    [[[337,166],[194,143],[54,193],[41,403],[104,486],[147,533],[64,601]],
+     [[180,612],[310,585],[350,397],[315,253],[184,217],[109,289],[175,328],[265,319],[273,473],[219,538]]],
+    // Sanctuary
+    [[[36,569],[39,239],[84,164],[280,156],[347,224],[338,337],[267,278],[161,236],[108,324]],
+     [[104,401],[111,539],[177,600],[301,584],[351,489],[305,390],[259,475],[186,521]]]
+  ],
+  3:[
+    // Canopy and two tributaries
+    [[[47,316],[35,220],[111,161],[270,154],[353,202],[320,275],[210,228],[120,267]],
+     [[39,390],[43,551],[110,611],[164,552],[100,456],[118,348],[197,311]],
+     [[264,333],[291,424],[233,510],[235,603],[320,570],[355,443],[341,335]]],
+    // Three terraces
+    [[[343,163],[180,146],[46,190],[57,251],[174,228],[299,253]],
+     [[61,323],[164,298],[292,331],[352,414],[305,479],[264,420]],
+     [[111,382],[45,450],[83,571],[221,612],[345,559],[224,517],[128,486]]],
+    // Fork of the Nile
+    [[[39,438],[49,216],[126,149],[159,219],[98,288],[115,396]],
+     [[222,152],[333,186],[352,353],[302,441],[272,316],[198,274]],
+     [[43,523],[139,609],[298,599],[344,506],[236,539],[141,484],[100,526]]]
+  ]
+};
+function expedition(i,n){
+  const chapter=Math.floor(i/10), slot=i%10;
+  const atlas=routesBySize[n];
+  const model=atlas[(chapter+Math.floor(slot/2))%atlas.length];
+  // Bounded deformation keeps the gun and the neighboring paths clear.
+  return model.map((line,k)=>{
+    const points=line.map(([x,y])=>{
+      const dx=4*Math.sin(i*.43+y*.018),dy=4*Math.cos(i*.57+x*.015);
+      return [(i%2===0?x:390-x)+dx,y+dy];
+    });
+    return Math.floor(i/3+k)%2?points.reverse():points;
+  });
+}
+for(let i=levels.length;i<chapters.length*perChapter;i++){
+  const chapter=Math.floor(i/perChapter),slot=i%perChapter;
+  const n=[1,2,1,3,2,1,3,2,2,3][slot];
+  const tier=slot===0?1:slot===9||slot===6||slot===8||(chapter>=20&&slot===3)?3:2;
+  const rank=(chapter-10)/19;
+  const routes=expedition(i,n);
+  const total=[0,57,44,36][n]+Math.round(rank*11)+slot+3*(tier-1);
+  const speed=[0,37,21,13][n]*(.96+.18*rank+.055*(tier-1));
+  const entry=[themes[slot]+' · '+(i+1),total,slot===0?4:5,speed];
+  const pattern=1+(i+chapter)%7;
+  levels.push(Object.assign(entry,{routes,tier,boosts:limits[tier],pattern}));
+}
+function lanePattern(i,k){
+  const start=levels[i].pattern;
+  return start ? 1+(start-1+k)%(i<100?4:7) : 0;
+}
+
 function pace(pattern,time){
   const t=time%10;
   const pulse=center=>Math.max(0,1-Math.abs(t-center)/1.3);
@@ -88,6 +170,9 @@ function pace(pattern,time){
     case 2:return .88+1.38*pulse(6);
     case 3:return .84+.98*(pulse(4)+pulse(7));
     case 4:return .72+.12*Math.min(t,(10-t)*4);
+    case 5:return .68+1.23*Math.sin(t*Math.PI/10)**4;
+    case 6:return .7+.96*Math.sin(t*Math.PI*.3)**6;
+    case 7:return .81+.55*pulse(2)+.78*pulse(5)+1.12*pulse(8);
     default:return 1;
   }
 }
@@ -96,7 +181,7 @@ class Lane {
   constructor(index,effect,k){
     const level=levels[index],n=level.routes.length;
     const count=Math.floor((level[1]+n-1-k)/n), colors=level[2];
-    this.pattern=level.pattern?1+(level.pattern-1+k)%4:0;
+    this.pattern=lanePattern(index,k);
     this.speed=level[3];
     this.time=0;
     this.factor=1;
@@ -222,6 +307,19 @@ class Round {
   get score(){return this.lanes.reduce((sum,l)=>sum+l.score,0)}
   get remaining(){return this.lanes.reduce((sum,l)=>sum+l.chain.length,0)}
   get busy(){return this.lanes.some(l=>l.motion)}
+  // Ray against the expanded collision disks, in the same coordinates as the shot.
+  target(angle){
+    const dx=Math.cos(angle),dy=Math.sin(angle);
+    let hit=null;
+    for(const l of this.lanes)for(let i=0;i<l.visible();i++){
+      const p=l.pos(i),x=p.x-gun.x,y=p.y-gun.y;
+      const along=x*dx+y*dy, side=x*dy-y*dx;
+      if(along<=0||Math.abs(side)>=D-1)continue;
+      const distance=along-Math.sqrt((D-1)**2-side*side);
+      if(!hit||distance<hit.distance)hit={...p,distance,lane:l,index:i};
+    }
+    return hit;
+  }
   pick(){
     const live=this.lanes.filter(l=>l.chain.length);
     if(!live.length)return 0;
@@ -297,4 +395,4 @@ class Round {
     }
   }
 }
-if(typeof module!=='undefined')module.exports={Round,levels,gun,D,dist,pace};
+if(typeof module!=='undefined')module.exports={Round,levels,gun,D,dist,pace,chapters,regions,perChapter,lanePattern};
